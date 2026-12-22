@@ -1,0 +1,27 @@
+build-frontend:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    IMAGE: pradyumnajkumar/namma-chat-assistant
+  before_script:
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+  script:
+    - docker build --build-arg VITE_CHAT_API_BASE_URL=https://namma-chat-assistant-production.up.railway.app -t "$IMAGE:frontend" -t "$IMAGE:frontend-$CI_COMMIT_SHORT_SHA" ./nammachat
+    - docker push "$IMAGE:frontend"
+    - docker push "$IMAGE:frontend-$CI_COMMIT_SHORT_SHA"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [nammachat/**/*]
+
+deploy-frontend:
+  stage: deploy
+  image: ghcr.io/railwayapp/cli:latest
+  needs: [build-frontend]
+  script:
+    - railway redeploy --service "$RAILWAY_FRONTEND_SERVICE" --yes
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [nammachat/**/*]
